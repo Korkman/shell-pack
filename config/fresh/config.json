@@ -24,7 +24,8 @@
     "highlight_matching_brackets": true,
     "auto_create_empty_buffer_on_last_buffer_close": false,
     "restore_previous_session": false,
-    "auto_hide_tab_bar": true
+    // tab-bar for a single tab is desired when a diff is shown
+    "auto_hide_tab_bar": false
   },
   "file_explorer": {
     "auto_open_on_last_buffer_close": false,
