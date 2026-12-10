@@ -71,8 +71,8 @@ function __sp_cfd_src --no-scope-shadowing
 	end
 end
 
-# zip archives made on Windows store paths with backslashes, most extractors
-# keep them as flat filenames: turn "a\b\c.txt" into the directories a/b/c.txt
+# archive entries with backslashes in their names (common in Windows-made archives)
+# are stored as flat filenames by most extractors: turn "a\b\c.txt" into a/b/c.txt
 function __sp_cfd_split_backslashes --no-scope-shadowing -a dir
 	for file in (find "$dir" -type f)
 		set -l name (path basename -- "$file")
@@ -138,8 +138,8 @@ if set -q _flag_help
 	echo "--get-type  Print FILE's detected archive/compression format and exit."
 	echo "--deep      With --get-type, also use 'file' magic detection when the"
 	echo "            extension is not recognized."
-	echo "--backslashes-are-dirs  For zip, move entries whose names contain backslashes"
-	echo "            (Windows-made archives) into the matching directories."
+	echo "--backslashes-are-dirs  For archives with directories, move entries whose names"
+	echo "            contain backslashes (Windows-made archives) into matching directories."
 	exit 1
 end >&2
 
@@ -321,11 +321,6 @@ case zip
 	__sp_require_cmd unzip || exit 1
 	__sp_cfd_make_dst_dir || exit 2
 	unzip "$filename" -d "$dst"
-	set -l zip_status $status
-	if set -q _flag_backslashes_are_dirs
-		__sp_cfd_split_backslashes "$dst"; or set zip_status 1
-	end
-	exit $zip_status
 case tar
 	__sp_require_cmd tar || exit 1
 	__sp_cfd_make_dst_dir || exit 2
@@ -360,12 +355,12 @@ case squashfs
 	if ! command -vq unsquashfs || set -q CFC_FORCE_RDSQUASHFS; and command -vq rdsquashfs
 		__sp_cfd_make_dst_dir || exit 2
 		rdsquashfs -u / -p "$dst" "$filename"
-		exit
+	else
+		__sp_require_cmd unsquashfs || exit 1
+		__sp_cfd_make_dst_dir || exit 2
+		# -f lets unsquashfs write into the already-created destination directory
+		unsquashfs -f -d "$dst" "$filename"
 	end
-	__sp_require_cmd unsquashfs || exit 1
-	__sp_cfd_make_dst_dir || exit 2
-	# -f lets unsquashfs write into the already-created destination directory
-	unsquashfs -f -d "$dst" "$filename"
 case gz
 	__sp_require_cmd gunzip || exit 1
 	__sp_cfd_make_dst_file || exit 2
@@ -407,3 +402,9 @@ case xz
 	__sp_cfd_make_dst_file || exit 2
 	__sp_cfd_src | xz -dc | __sp_redirect_out "$dst"
 end
+
+set -l extract_status $status
+if set -q _flag_backslashes_are_dirs; and test "$dst" != "-"; and contains -- $format zip tar cpio 7z squashfs
+	__sp_cfd_split_backslashes "$dst"; or set extract_status 1
+end
+exit $extract_status

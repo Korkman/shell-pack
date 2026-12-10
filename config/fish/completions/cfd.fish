@@ -27,4 +27,4 @@ complete -c cfd -n '__sp_complete_cfd_second_arg' -f -a "(printf '%s\\t%s\\n' - 
 complete -c cfd -s h -l help -d 'Show help'
 complete -c cfd -l get-type -d 'Print detected format and exit'
 complete -c cfd -l deep -d 'With --get-type, also use file magic detection'
-complete -c cfd -l backslashes-are-dirs -d 'zip: move backslashed entry names into directories'
+complete -c cfd -l backslashes-are-dirs -d 'Move backslashed entry names into directories'
