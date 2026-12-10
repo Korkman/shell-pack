@@ -30,6 +30,16 @@ function __sp_cfd_make_dst_dir --no-scope-shadowing
 			return 1
 		end
 	end >&2
+	if not set -q _flag_no_smart_dirs
+		set -l name stdin-cfd
+		if test $stdin_mode -eq 0
+			set name (string replace -r '\.(tar\.[^.]+|[^.]+)$' '' -- (path basename -- "$filename"))
+		end
+		set -g __sp_cfd_smart_dst "$dst"
+		set -g __sp_cfd_smart_name "$name"
+		set -g __sp_cfd_smart_tmp (mktemp -d "$dst/.cfd-XXXXXX"); or return 1
+		set dst "$__sp_cfd_smart_tmp"
+	end
 end
 
 function __sp_cfd_make_dst_file --no-scope-shadowing
@@ -89,6 +99,38 @@ function __sp_cfd_split_backslashes --no-scope-shadowing -a dir
 	end
 end
 
+# --smart-dirs: move the extraction from its temporary directory into the destination.
+# A single top-level directory is placed directly, anything else goes into a
+# directory named after the archive. An existing non-empty target needs confirmation.
+function __sp_cfd_place_smart --no-scope-shadowing
+	set -l tmp "$__sp_cfd_smart_tmp"
+	set -l src "$tmp"
+	set -l dest "$__sp_cfd_smart_dst/$__sp_cfd_smart_name"
+	set -l entries (find "$tmp" -mindepth 1 -maxdepth 1)
+	if test (count $entries) -eq 1; and test -d "$entries[1]"; and not test -L "$entries[1]"
+		set src "$entries[1]"
+		set dest "$__sp_cfd_smart_dst/"(path basename -- "$entries[1]")
+	end
+	if test -e "$dest"; and not test -d "$dest"
+		echo "Cannot place contents, $dest exists and is not a directory" >&2
+		return 1
+	end
+	if test -d "$dest"
+		if test (count (find "$dest" -mindepth 1 -maxdepth 1)) -gt 0
+			echo -n "$dest exists and is not empty. Merge into it, overwriting same-named files (y/N)? " >&2
+			set -l answer
+			__sp_cfd_read ""
+			if ! test "$answer" = "y" && ! test "$answer" = "Y"
+				echo "Not placing contents into $dest" >&2
+				return 1
+			end
+		end
+		cp -a -- "$src/." "$dest/"; or return 1
+	else
+		mv -- "$src" "$dest"; or return 1
+	end
+end
+
 # prompt without consuming the data stream on stdin; sets $answer in the caller
 # (command substitution would lose stdin, so a global is used)
 function __sp_cfd_read --no-scope-shadowing -a prompt
@@ -112,7 +154,7 @@ set -g __sp_cfd_tmp
 set -l dst
 set -l filename
 
-argparse 'h/help' 'get-type' 'deep' 'backslashes-are-dirs' -- $argv
+argparse 'h/help' 'get-type' 'deep' 'backslashes-are-dirs' 'smart-dirs' 'no-smart-dirs' -- $argv
 or exit 1
 
 if set -q _flag_help
@@ -140,6 +182,13 @@ if set -q _flag_help
 	echo "            extension is not recognized."
 	echo "--backslashes-are-dirs  For archives with directories, move entries whose names"
 	echo "            contain backslashes (Windows-made archives) into matching directories."
+	echo "--smart-dirs  For archives with directories, extract into a directory named after the archive (stdin-cfd when reading stdin)"
+	echo "            (or unwrap a single top-level directory) even when DESTINATION is given."
+	echo "--no-smart-dirs  For archives with directories, extract directly into DESTINATION"
+	echo "            (implied when DESTINATION is given)"
+	echo "            instead of a directory named after the archive. By default, a single"
+	echo "            top-level directory is moved up and the wrapper removed. Not applied"
+	echo "            when reading from stdin."
 	exit 1
 end >&2
 
@@ -155,6 +204,10 @@ else if test (count $argv) -eq 1; and not set -q _flag_get_type; and not isatty 
 	set argv - $argv[1]
 end
 set dst "$argv[2]"
+# an explicit destination implies --no-smart-dirs, unless --smart-dirs is given
+if test -n "$dst"; and not set -q _flag_smart_dirs
+	set -g _flag_no_smart_dirs 1
+end
 set -l stdin_mode 0
 set -l head
 if test "$argv[1]" = "-"
@@ -406,5 +459,11 @@ end
 set -l extract_status $status
 if set -q _flag_backslashes_are_dirs; and test "$dst" != "-"; and contains -- $format zip tar cpio 7z squashfs
 	__sp_cfd_split_backslashes "$dst"; or set extract_status 1
+end
+if set -q __sp_cfd_smart_tmp
+	if test $extract_status -eq 0
+		__sp_cfd_place_smart; or set extract_status 1
+	end
+	command rm -rf -- "$__sp_cfd_smart_tmp"
 end
 exit $extract_status

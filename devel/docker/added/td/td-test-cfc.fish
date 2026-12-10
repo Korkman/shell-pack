@@ -223,6 +223,61 @@ function td-test-cfc -d \
 		__td_check "cfd extracts directory archive" inner (cat out-dir/dir/sub/i.txt 2>/dev/null)
 	end
 
+	# smart directories: where archive contents land, see bin/cfd
+	set -l miss (__td_missing_requirements tar)
+	if test (count $miss) -gt 0
+		__td_skip "smart directory placement" $miss
+	else
+		mkdir -p multi-src solo-src single-src/proj
+		printf 'one\n' > multi-src/one
+		printf 'two\n' > multi-src/two
+		printf 'solo\n' > solo-src/solo
+		printf 'single\n' > single-src/proj/x
+		tar -cf multi.tar -C multi-src one two
+		tar -cf bundle.tar -C solo-src solo
+		tar -cf single.tar -C single-src proj
+		mkdir s-flat s-multi s-bundle s-single s-off s-declined s-accepted s-empty s-default
+
+		cfd multi.tar s-flat >/dev/null 2>&1
+		__td_check "explicit destination extracts flat" one (cat s-flat/one 2>/dev/null)
+		cfd --smart-dirs multi.tar s-multi >/dev/null 2>&1
+		__td_check "--smart-dirs wraps multiple entries" one (cat s-multi/multi/one 2>/dev/null)
+		__td_check "--smart-dirs leaves no temporary directory" 0 (count (find s-multi -name '.cfd-*' -print))
+		cfd --smart-dirs bundle.tar s-bundle >/dev/null 2>&1
+		__td_check "--smart-dirs wraps a single file" solo (cat s-bundle/bundle/solo 2>/dev/null)
+		cfd --smart-dirs single.tar s-single >/dev/null 2>&1
+		__td_check "--smart-dirs unwraps a single directory" single (cat s-single/proj/x 2>/dev/null)
+		__td_check "--smart-dirs adds no extra wrapper" 1 (count (find s-single -mindepth 1 -maxdepth 1 -print))
+		cfd --smart-dirs --no-smart-dirs multi.tar s-off >/dev/null 2>&1
+		__td_check "--no-smart-dirs overrides --smart-dirs" one (cat s-off/one 2>/dev/null)
+
+		# an existing non-empty target is only merged after confirmation
+		mkdir s-declined/multi; printf 'old\n' > s-declined/multi/keep
+		echo n | cfd --smart-dirs multi.tar s-declined >/dev/null 2>&1
+		__td_check "declined merge exits 1" 1 $status
+		__td_check "declined merge copies nothing" 1 (count (find s-declined/multi -mindepth 1 -maxdepth 1 -print))
+		mkdir s-accepted/multi; printf 'old\n' > s-accepted/multi/keep
+		echo y | cfd --smart-dirs multi.tar s-accepted >/dev/null 2>&1
+		__td_check "accepted merge exits 0" 0 $status
+		__td_check "accepted merge adds new files" one (cat s-accepted/multi/one 2>/dev/null)
+		__td_check "accepted merge keeps existing files" old (cat s-accepted/multi/keep 2>/dev/null)
+		# an empty target needs no confirmation, so no answer is read from stdin
+		mkdir s-empty/multi
+		cfd --smart-dirs multi.tar s-empty </dev/null >/dev/null 2>&1
+		__td_check "empty existing target needs no prompt" one (cat s-empty/multi/one 2>/dev/null)
+
+		# without a destination, stdout is a terminal and smart directories apply by default
+		if test (count (__td_missing_requirements script)) -gt 0
+			__td_skip "default placement without destination" script
+		else
+			cp single.tar s-default/
+			pushd s-default
+			script -qec "fish -c 'cfd single.tar'" /dev/null >/dev/null 2>&1
+			popd
+			__td_check "default unwraps a single directory" single (cat s-default/proj/x 2>/dev/null)
+		end
+	end
+
 	# files named like options
 	__td_check "file starting with a dash" dashed (cfc ./-d.txt gz 2>/dev/null | gzip -dc)
 	__td_check "file starting with a dash, no ./" dashed (cfc -d.txt gz 2>/dev/null | gzip -dc)
