@@ -136,8 +136,8 @@ function __sp_complete_cfc_compressor_options
 end
 
 complete -c cfc -d 'Compressed file creation'
-complete -c cfc -n '__sp_complete_cfc_no_arg_yet' -f -a "(printf '%s\\t%s\\n' - 'Read data from stdin')"
-complete -c cfc -n '__sp_complete_cfc_has_arg' -f -a "(printf '%s\\t%s\\n' - 'Write data to stdout')"
+complete -c cfc -n '__sp_complete_cfc_no_arg_yet' -a "(printf '%s\\t%s\\n' - 'Read data from stdin')"
+complete -c cfc -n '__sp_complete_cfc_has_arg' -a "(printf '%s\\t%s\\n' - 'Write data to stdout')"
 complete -c cfc -n '__sp_complete_cfc_first_arg_is_dir' -f -a 'tar tar.gz taz tgz tar.xz txz tar.zst tzst tar.bz2 tb2 tbz tbz2 tz2 tar.lz4 tar.lz tar.lzma tlz tar.lzo tar.br tar.Z tZ taZ squashfs sqfs cpio cpio.gz cpio.zst cpio.bz2 cpio.xz cpio.lz cpio.lzma cpio.lzo cpio.lz4 cpio.br cpio.Z'
 complete -c cfc -n '__sp_complete_cfc_first_arg_is_file' -f -a 'gz xz bz2 zst 7z zip lz4 lz lzma lzo br Z'
 complete -c cfc -n '__sp_complete_cfc_after_dashdash' -f -a '(__sp_complete_cfc_compressor_options)'
