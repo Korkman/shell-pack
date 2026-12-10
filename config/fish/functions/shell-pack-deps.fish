@@ -1,7 +1,21 @@
 function shell-pack-deps -d \
 	"Perform various actions to manage dependencies"
 	if test "$argv[1]" = "check" || test "$argv[1]" = ""
-		__sp_deps_check
+		set -l mode recommended
+		if test -n "$argv[2]"
+			if not contains -- "$argv[2]" minimum recommended
+				echo "Invalid argument"
+				return 2
+			end
+			set mode $argv[2]
+		end
+		if test -n "$argv[3]"
+			if not __sp_deps_field "$argv[3]" repo >/dev/null
+				echo "Invalid argument"
+				return 2
+			end
+		end
+		__sp_deps_check $mode $argv[3]
 	else if test "$argv[1]" = "install"
 		if test "$argv[2]" = "fzf"
 			__sp_deps_install_fzf $argv[3] || echo "Failed with status $status"
@@ -19,37 +33,15 @@ function shell-pack-deps -d \
 			echo "Invalid argument"
 			return 2
 		end
-	else if test "$argv[1]" = "minimum"
-		switch "$argv[2]"
-			case ripgrep
-				echo "15.2.0"
-			case fzf
-				# the development version of fzf compiles to "0.xx (devel)", relevant on termux
-				echo "0.74"
-			case dool
-				echo "1.3.8"
-			case fresh
-				echo "0.5.11"
-			case bat
-				echo "0.26.1"
-			case localsend-cli
-				echo "1.18.2"
-			case '*'
-				echo "unknown"
-				return 1
-		end
-	else if test "$argv[1]" = "recommended"
-		switch "$argv[2]"
-			case fzf
-				echo "0.74.5"
-			case localsend-cli
-				echo "latest"
-			case '*'
-				echo (shell-pack-deps minimum "$argv[2]")
+	else if test "$argv[1]" = "minimum" || test "$argv[1]" = "recommended"
+		__sp_deps_field "$argv[2]" $argv[1]
+		or begin
+			echo "unknown"
+			return 1
 		end
 	else
-		echo "Usage: shell-pack-deps [check|install|minimum|recommended]"
-		echo "  check              - check if dependencies are up-to-date"
+		echo "Usage: shell-pack-deps [check [minimum|recommended] [pkg]|install|minimum|recommended]"
+		echo "  check [mode] [pkg] - check if dependencies are up-to-date (mode defaults to recommended, pkg limits the check to one package)"
 		echo "  install <pkg> [v]  - install <pkg> at version [v] (or recommended)"
 		echo "  minimum <pkg>      - show minimum required version"
 		echo "  recommended <pkg>  - show recommended version"
@@ -64,17 +56,41 @@ function __sp_deps_check -d \
 		return 1
 	end
 	
+	# "minimum" or "recommended": which version the products are compared against
+	set -l mode $argv[1]
+	test -n "$mode"; or set mode recommended
+	# optional package name: check only that one
+	set -l only $argv[2]
+	
 	set __shp_outdated_deps ""
 	
-	__sp_test_product_version "ripgrep" (shell-pack-deps minimum ripgrep) "rg --version"       "Run: shell-pack-deps install ripgrep "(shell-pack-deps recommended ripgrep)
-	__sp_test_product_version "fzf"     (shell-pack-deps minimum fzf) "fzf --version"      "Run: shell-pack-deps install fzf "(shell-pack-deps recommended fzf)
-	__sp_test_product_version "fish"    "3.5.1"  "fish --version"     "Run: shell-pack-upgrade fish"
-	# skip dool if python3 is not present or outdated
-	if command -q python3 && __sp_test_product_version "python3" "3.6.0" "python3 --version"
-		__sp_test_product_version "dool"    (shell-pack-deps minimum dool) "dool --version"       "Run: shell-pack-deps install dool "(shell-pack-deps recommended dool)
+	if __sp_deps_selected "$only" ripgrep
+		__sp_test_product_version "ripgrep" (shell-pack-deps $mode ripgrep) "rg --version"       "Run: shell-pack-deps install ripgrep "(shell-pack-deps recommended ripgrep)
 	end
-	__sp_test_product_version "fresh"   (shell-pack-deps minimum fresh) "fresh --version"    "Run: shell-pack-deps install fresh v"(shell-pack-deps recommended fresh)
-	__sp_test_product_version "bat"     (shell-pack-deps minimum bat)  "bat --version"     "Run: shell-pack-deps install bat "(shell-pack-deps recommended bat)
+	if __sp_deps_selected "$only" fzf
+		__sp_test_product_version "fzf"     (shell-pack-deps $mode fzf) "fzf --version"      "Run: shell-pack-deps install fzf "(shell-pack-deps recommended fzf)
+	end
+	if test -z "$only"
+		__sp_test_product_version "fish"    "3.5.1"  "fish --version"     "Run: shell-pack-upgrade fish"
+	end
+	# skip dool if python3 is not present or outdated
+	if __sp_deps_selected "$only" dool; and command -q python3; and __sp_test_product_version "python3" "3.6.0" "python3 --version"
+		__sp_test_product_version "dool"    (shell-pack-deps $mode dool) "dool --version"       "Run: shell-pack-deps install dool "(shell-pack-deps recommended dool)
+	end
+	if __sp_deps_selected "$only" fresh
+		__sp_test_product_version "fresh"   (shell-pack-deps $mode fresh) "fresh --version"    "Run: shell-pack-deps install fresh v"(shell-pack-deps recommended fresh)
+	end
+	if __sp_deps_selected "$only" bat
+		__sp_test_product_version "bat"     (shell-pack-deps $mode bat)  "bat --version"     "Run: shell-pack-deps install bat "(shell-pack-deps recommended bat)
+	end
+	# localsend-cli is on-demand only, so it is checked only when named explicitly
+	if test "$only" = localsend-cli
+		if command -q localsend-cli
+			__sp_test_product_version "localsend-cli" (shell-pack-deps $mode localsend-cli) "localsend-cli --version" "Run: shell-pack-deps install localsend-cli "(shell-pack-deps recommended localsend-cli)
+		else
+			echo "localsend-cli is not installed, it is installed on demand by running localsend-cli"
+		end
+	end
 	
 	if test "$__shp_outdated_deps" != ""
 		echo "outdated: $__shp_outdated_deps"

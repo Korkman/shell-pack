@@ -38,7 +38,7 @@ function shell-pack-upgrade -d \
 	
 	if test "$UPGRADE_SHELLPACK" != "no"
 		__sp_http "https://raw.githubusercontent.com/Korkman/shell-pack/$tag/get.sh" | sh -s "$tag" || return 1
-		shell-pack-deps check
+		shell-pack-deps check minimum
 		shell-pack-prefs install
 		reload
 	else

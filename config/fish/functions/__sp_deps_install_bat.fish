@@ -1,13 +1,12 @@
 function __sp_deps_install_bat
 	echo "Project website: https://github.com/sharkdp/bat"
-	set pversion "$argv[1]"
-	if test "$pversion" = ""
-		set pversion (shell-pack-deps recommended bat)
-	end
-	set tpl_arm_other "https://github.com/sharkdp/bat/releases/download/vVERSION/bat-vVERSION-arm-unknown-linux-gnueabihf.tar.gz"
-	set tpl_arm_aarch64 "https://github.com/sharkdp/bat/releases/download/vVERSION/bat-vVERSION-aarch64-unknown-linux-gnu.tar.gz"
-	set tpl_x86_64_apple_darwin "https://github.com/sharkdp/bat/releases/download/vVERSION/bat-vVERSION-x86_64-apple-darwin.tar.gz"
-	set tpl_x86_64_linux "https://github.com/sharkdp/bat/releases/download/vVERSION/bat-vVERSION-x86_64-unknown-linux-musl.tar.gz"
+	set -l info (__sp_deps_download_info bat "$argv[1]") || return 1
+	set pversion $info[1]
+	set tag $info[2]
+	set tpl_arm_other "https://github.com/sharkdp/bat/releases/download/TAG/bat-vVERSION-arm-unknown-linux-gnueabihf.tar.gz"
+	set tpl_arm_aarch64 "https://github.com/sharkdp/bat/releases/download/TAG/bat-vVERSION-aarch64-unknown-linux-gnu.tar.gz"
+	set tpl_x86_64_apple_darwin "https://github.com/sharkdp/bat/releases/download/TAG/bat-vVERSION-x86_64-apple-darwin.tar.gz"
+	set tpl_x86_64_linux "https://github.com/sharkdp/bat/releases/download/TAG/bat-vVERSION-x86_64-unknown-linux-musl.tar.gz"
 	
 	set initial_dir "$PWD"
 	
@@ -31,6 +30,7 @@ function __sp_deps_install_bat
 	set dldir ~/.cache/shell-pack-downloads
 	mkdir -p "$dldir" || return 2
 	cd "$dldir" || return 2
+	set url (string replace --all 'TAG' "$tag" -- "$url")
 	set url (string replace --all 'VERSION' "$pversion" -- "$url")
 	
 	rm -f bat.tar.gz
@@ -47,7 +47,7 @@ function __sp_deps_install_bat
 	
 	set new_pversion (bat --version | string replace --regex -- '.* ([0-9\.]+).*' '$1') || return 6
 	
-	echo "Installed version: $new_version"
+	echo "Installed version: $new_pversion"
 	
 	if ! string match "*$pversion*" -- "$new_pversion"
 		echo "Unexpected result, please investigate"

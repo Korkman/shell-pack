@@ -1,14 +1,13 @@
 function __sp_deps_install_fzf
 	echo "Project website: https://github.com/junegunn/fzf"
-	set pversion "$argv[1]"
-	if test "$pversion" = ""
-		set pversion (shell-pack-deps recommended fzf)
-	end
-	set tpl_arm_v6 "https://github.com/junegunn/fzf/releases/download/vVERSION/fzf-VERSION-linux_armv6.tar.gz"
-	set tpl_arm_v7 "https://github.com/junegunn/fzf/releases/download/vVERSION/fzf-VERSION-linux_armv7.tar.gz"
-	set tpl_arm_aarch64 "https://github.com/junegunn/fzf/releases/download/vVERSION/fzf-VERSION-linux_arm64.tar.gz"
-	set tpl_x86_64_apple_darwin "https://github.com/junegunn/fzf/releases/download/vVERSION/fzf-VERSION-darwin_amd64.tar.gz"
-	set tpl_x86_64_linux "https://github.com/junegunn/fzf/releases/download/vVERSION/fzf-VERSION-linux_amd64.tar.gz"
+	set -l info (__sp_deps_download_info fzf "$argv[1]") || return 1
+	set pversion $info[1]
+	set tag $info[2]
+	set tpl_arm_v6 "https://github.com/junegunn/fzf/releases/download/TAG/fzf-VERSION-linux_armv6.tar.gz"
+	set tpl_arm_v7 "https://github.com/junegunn/fzf/releases/download/TAG/fzf-VERSION-linux_armv7.tar.gz"
+	set tpl_arm_aarch64 "https://github.com/junegunn/fzf/releases/download/TAG/fzf-VERSION-linux_arm64.tar.gz"
+	set tpl_x86_64_apple_darwin "https://github.com/junegunn/fzf/releases/download/TAG/fzf-VERSION-darwin_amd64.tar.gz"
+	set tpl_x86_64_linux "https://github.com/junegunn/fzf/releases/download/TAG/fzf-VERSION-linux_amd64.tar.gz"
 	
 	set initial_dir "$PWD"
 	
@@ -32,6 +31,7 @@ function __sp_deps_install_fzf
 	set dldir ~/.cache/shell-pack-downloads
 	mkdir -p "$dldir" || return 2
 	cd "$dldir" || return 2
+	set url (string replace --all 'TAG' "$tag" -- "$url")
 	set url (string replace --all 'VERSION' "$pversion" -- "$url")
 	
 	rm -f fzf.tar.gz
@@ -47,7 +47,7 @@ function __sp_deps_install_fzf
 	
 	set new_pversion (fzf --version | string replace --regex -- '([0-9\.]+).+' '$1') || return 6
 	
-	echo "Installed version: $new_version"
+	echo "Installed version: $new_pversion"
 	
 	if ! string match "$pversion" -- "$new_pversion"
 		echo "Unexpected result, please investigate"

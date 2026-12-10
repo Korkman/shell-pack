@@ -23,7 +23,7 @@ function fish_greeting -d "shell-pack says hello"
 			echo "Please take a minute to confirm or reject the following steps."
 			echo "You can repeat this setup at any time by invoking 'shell-pack-deps check'."
 			echo
-			shell-pack-deps check
+			shell-pack-deps check minimum
 			set --universal __sp_first_startup_done 1
 		end
 		# check once a day for new version and dependendies

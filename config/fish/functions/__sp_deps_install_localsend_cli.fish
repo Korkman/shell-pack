@@ -35,24 +35,11 @@ function __sp_deps_install_localsend_cli -d "Install localsend-cli"
 		return 1
 	end
 	
-	set -l pversion "$argv[1]"
-	set -l tag
-	if test -z "$pversion"
-		set "$pversion" (shell-pack-deps recommended localsend-cli)
-	end
-	if test "$pversion" = "latest"
-		echo "Looking up latest release tag ..."
-		set tag (dl -q "https://api.github.com/repos/localsend/localsend/releases/latest" | string match --regex '"tag_name":\s*"[^"]+"' | string match --regex 'v[0-9][^"]*')
-		if test -z "$tag"
-			echo "Could not determine latest release tag"
-			return 1
-		end
-		set pversion (string replace --regex '^v' '' -- "$tag")
-	else
-		set pversion (string replace --regex '^v' '' -- "$pversion")
-		set tag "v$pversion"
-	end
-	
+	# version and tag: "latest" resolves to the newest release at install time
+	set -l info (__sp_deps_download_info localsend-cli "$argv[1]") || return 1
+	set -l pversion $info[1]
+	set -l tag $info[2]
+
 	set -l dldir ~/.cache/shell-pack-downloads
 	mkdir -p "$dldir"; or return 2
 	cd "$dldir"; or return 2

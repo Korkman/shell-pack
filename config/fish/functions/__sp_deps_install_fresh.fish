@@ -5,7 +5,6 @@ function __sp_deps_install_fresh
 	set tpl_x86_64_apple_darwin "https://github.com/sinelaw/fresh/releases/download/TAG/fresh-editor-x86_64-apple-darwin.tar.xz"
 	set tpl_aarch64_linux "https://github.com/sinelaw/fresh/releases/download/TAG/fresh-editor-aarch64-unknown-linux-musl.tar.xz"
 	set tpl_x86_64_linux "https://github.com/sinelaw/fresh/releases/download/TAG/fresh-editor-x86_64-unknown-linux-musl.tar.xz"
-	set tpl_aarch64_freebsd "https://github.com/sinelaw/fresh/releases/download/TAG/fresh-editor-aarch64-unknown-freebsd.tar.xz"
 	set tpl_x86_64_freebsd "https://github.com/sinelaw/fresh/releases/download/TAG/fresh-editor-x86_64-unknown-freebsd.tar.xz"
 	
 	set initial_dir "$PWD"
@@ -29,7 +28,8 @@ function __sp_deps_install_fresh
 		else if test "$uname_s" = "Linux"
 			set url "$tpl_aarch64_linux"
 		else if test "$uname_s" = "FreeBSD"
-			set url "$tpl_aarch64_freebsd"
+			echo "No prebuilt fresh release for aarch64 FreeBSD, please try downloading yourself"
+			return 1
 		else
 			echo "Unsupported OS: $uname_s"
 			return 1
@@ -39,18 +39,8 @@ function __sp_deps_install_fresh
 		return 1
 	end
 	
-	if test "$argv[1]" = "latest"
-		echo "Looking up latest release tag ..."
-		set tag (dl -q "https://api.github.com/repos/sinelaw/fresh/releases/latest" | string match --regex '"tag_name":\s*"[^"]+"' | string match --regex 'v[0-9][^"]*') || return 1
-		if test "$tag" = ""
-			echo "Could not determine latest release tag"
-			return 1
-		end
-	else if test "$argv[1]" = ""
-		set tag "v"(shell-pack-deps recommended fresh)
-	else
-		set tag $argv[1]
-	end
+	set -l info (__sp_deps_download_info fresh "$argv[1]") || return 1
+	set tag $info[2]
 	
 	set dldir ~/.cache/shell-pack-downloads
 	mkdir -p "$dldir" || return 2
