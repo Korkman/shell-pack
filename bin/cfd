@@ -71,6 +71,24 @@ function __sp_cfd_src --no-scope-shadowing
 	end
 end
 
+# zip archives made on Windows store paths with backslashes, most extractors
+# keep them as flat filenames: turn "a\b\c.txt" into the directories a/b/c.txt
+function __sp_cfd_split_backslashes --no-scope-shadowing -a dir
+	for file in (find "$dir" -type f)
+		set -l name (path basename -- "$file")
+		set -l parts (string split \\ -- "$name")
+		if test (count $parts) -lt 2
+			continue
+		end
+		set -l target (path dirname -- "$file")
+		for part in $parts[1..-2]
+			set target "$target/$part"
+		end
+		mkdir -p -- "$target"; or return 1
+		mv -n -- "$file" "$target/$parts[-1]"; or return 1
+	end
+end
+
 # prompt without consuming the data stream on stdin; sets $answer in the caller
 # (command substitution would lose stdin, so a global is used)
 function __sp_cfd_read --no-scope-shadowing -a prompt
@@ -94,7 +112,7 @@ set -g __sp_cfd_tmp
 set -l dst
 set -l filename
 
-argparse 'h/help' 'get-type' 'deep' -- $argv
+argparse 'h/help' 'get-type' 'deep' 'backslashes-are-dirs' -- $argv
 or exit 1
 
 if set -q _flag_help
@@ -120,6 +138,8 @@ if set -q _flag_help
 	echo "--get-type  Print FILE's detected archive/compression format and exit."
 	echo "--deep      With --get-type, also use 'file' magic detection when the"
 	echo "            extension is not recognized."
+	echo "--backslashes-are-dirs  For zip, move entries whose names contain backslashes"
+	echo "            (Windows-made archives) into the matching directories."
 	exit 1
 end >&2
 
@@ -301,6 +321,11 @@ case zip
 	__sp_require_cmd unzip || exit 1
 	__sp_cfd_make_dst_dir || exit 2
 	unzip "$filename" -d "$dst"
+	set -l zip_status $status
+	if set -q _flag_backslashes_are_dirs
+		__sp_cfd_split_backslashes "$dst"; or set zip_status 1
+	end
+	exit $zip_status
 case tar
 	__sp_require_cmd tar || exit 1
 	__sp_cfd_make_dst_dir || exit 2
